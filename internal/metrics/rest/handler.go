@@ -56,7 +56,12 @@ func (m *MetricsHandler) GetMetrics(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(w, "# TYPE go_gc_next_trigger_bytes gauge\n")
 	fmt.Fprintf(w, "go_gc_next_trigger_bytes %d\n", metrics.NextGC)
 
+	fmt.Fprintf(w, "# HELP go_gc_percent Current GC percentage (GOGC)\n")
+	fmt.Fprintf(w, "# TYPE go_gc_percent gauge\n")
+	fmt.Fprintf(w, "go_gc_percent %d\n", metrics.GCPercent)
+
 	fmt.Fprintf(w, "# HELP go_gc_last_pause_seconds Длительность последней паузы GC в секундах\n")
 	fmt.Fprintf(w, "# TYPE go_gc_last_pause_seconds gauge\n")
 	fmt.Fprintf(w, "go_gc_last_pause_seconds %.6f\n", metrics.LastGCPause.Seconds())
+
 }

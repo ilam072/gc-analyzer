@@ -4,6 +4,7 @@
 Программа на Go для анализа работы сборщика мусора и использования памяти в рантайме.
 Отдаёт текущие метрики через HTTP-endpoint в формате, совместимом с Prometheus.
 Поддерживает профилирование через `pprof`.
+Позволяет динамически управлять частотой сборки мусора через HTTP.
 
 ---
 
@@ -22,6 +23,7 @@
 | `go_gc_last_time_seconds`  | Время последнего завершённого GC в секундах (Unix timestamp)                             |
 | `go_gc_next_trigger_bytes` | Порог памяти, при достижении которого запустится следующий GC                            |
 | `go_gc_last_pause_seconds` | Длительность последней паузы GC в секундах                                               |
+| `go_gc_percent`            | Текущее значение GOGC (процент роста кучи до запуска следующего GC)                      |
 
 Дополнительно доступно профилирование через pprof (`/debug/pprof/`).
 
@@ -56,10 +58,11 @@ go build -o gc-analyzer ./cmd/gc-analyzer
 
 ## Доступные эндпоинты
 
-| Эндпоинт        | Описание                                                             |
-| --------------- | -------------------------------------------------------------------- |
-| `/metrics`      | Возвращает метрики в формате Prometheus                              |
-| `/debug/pprof/` | Pprof интерфейс для профилирования CPU, памяти, горутин и блокировок |
+| Эндпоинт        | Метод | Описание                                                             |
+| --------------- | ----- | -------------------------------------------------------------------- |
+| `/metrics`      | GET   | Возвращает метрики в формате Prometheus                              |
+| `/gc`           | POST  | Изменяет значение GC percent (`debug.SetGCPercent`)                  |
+| `/debug/pprof/` | GET   | Pprof интерфейс для профилирования CPU, памяти, горутин и блокировок |
 
 ---
 
@@ -78,9 +81,34 @@ go_mem_alloc_bytes 5123456
 # HELP go_mem_total_alloc_bytes Общее количество выделенных байт с начала работы программы
 # TYPE go_mem_total_alloc_bytes counter
 go_mem_total_alloc_bytes 20345678
+# HELP go_gc_percent Current GC percentage (GOGC)
+# TYPE go_gc_percent gauge
+go_gc_percent 100
 # HELP go_gc_last_pause_seconds Длительность последней паузы GC в секундах
 # TYPE go_gc_last_pause_seconds gauge
 go_gc_last_pause_seconds 0.000134
+```
+
+---
+
+### Изменение частоты GC
+
+Изменить значение GOGC (процент роста кучи до следующего GC):
+
+```bash
+curl -X POST "http://localhost:8080/gc?percent=50"
+```
+
+Ответ:
+
+```
+GC percent changed from 100 to 50
+```
+
+Проверить текущее значение:
+
+```bash
+curl http://localhost:8080/metrics | grep go_gc_percent
 ```
 
 ---
@@ -111,7 +139,8 @@ go tool pprof http://localhost:8080/debug/pprof/goroutine
 
 * `runtime` — собирает метрики из `runtime.ReadMemStats()`.
 * `service` — слой обёртки для получения метрик.
-* `rest` — HTTP-хендлер `/metrics`.
+* `rest` — HTTP-хендлеры `/metrics` и `/gc`.
+* `gc` — управление сборщиком мусора через `debug.SetGCPercent`.
 * `types` — структура метрик `Metrics`.
 * Pprof встроен через `_ "net/http/pprof"`.
 
@@ -119,4 +148,8 @@ go tool pprof http://localhost:8080/debug/pprof/goroutine
 
 ## Настройка GC
 
-Можно управлять порогом запуска GC через `debug.SetGCPercent`, если требуется изменить частоту сборок мусора.
+Порог запуска GC управляется через `debug.SetGCPercent`.
+
+По умолчанию используется значение `100`, что означает запуск GC при росте кучи на 100% от предыдущего объёма живых объектов.
+
+Можно изменить значение динамически через HTTP-endpoint `/gc`.

@@ -12,4 +12,5 @@ type Metrics struct {
 	LastGC      uint64 // Время (в наносекундах с эпохи), когда завершился последний сборщик мусора (GC)
 	NextGC      uint64 // Порог (в байтах), при достижении которого будет запущен следующий GC
 	LastGCPause time.Duration
+	GCPercent   int
 }

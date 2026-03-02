@@ -1,16 +1,18 @@
 package runtime
 
 import (
+	"github.com/ilam072/gc-analyzer/internal/gc/service"
 	"github.com/ilam072/gc-analyzer/internal/metrics/types"
 	"runtime"
 	"time"
 )
 
 type Stats struct {
+	gc *service.Controller
 }
 
-func NewStats() *Stats {
-	return &Stats{}
+func NewStats(gcController *service.Controller) *Stats {
+	return &Stats{gc: gcController}
 }
 
 func (s Stats) GetMetrics() types.Metrics {
@@ -33,5 +35,6 @@ func (s Stats) GetMetrics() types.Metrics {
 		LastGC:      memStats.LastGC,
 		NextGC:      memStats.NextGC,
 		LastGCPause: lastPause,
+		GCPercent:   s.gc.GetPercent(),
 	}
 }
